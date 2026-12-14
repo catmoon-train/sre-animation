@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "sre_animation",
+  "version": "${version}",
+  "name": "SRE Cocktail Animation",
+  "description": "StarRailExpress 鸡尾酒第一人称饮用动画",
+  "authors": ["AI"],
+  "contact": {},
+  "license": "GPL-3.0-only",
+  "environment": "CLIENT",
+  "entrypoints": {
+    "client": [
+      "com.sreanimation.client.SREAnimationClient"
+    ]
+  },
+  "mixins": [
+    "sre-animation.mixins.json"
+  ],
+  "depends": {
+    "minecraft": "1.21.1",
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "geckolib": ">=4.7.3",
+    "starrailexpress": "*"
+  }
+}
