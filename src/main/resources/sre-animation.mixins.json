@@ -3,7 +3,9 @@
   "package": "com.sreanimation.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ItemInHandRendererMixin"
+    "First",
+    "Arms",
+    "PourRenderer"
   ],
   "injectors": {
     "defaultRequire": 1

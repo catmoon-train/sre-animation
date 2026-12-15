@@ -3,13 +3,14 @@
   "id": "sre_animation",
   "version": "${version}",
   "name": "SRE Cocktail Animation",
-  "description": "StarRailExpress 鸡尾酒第一人称饮用动画",
+  "description": "StarRailExpress 鸡尾酒第一人称饮用动画：满杯立体模型、19 段液面与玩家手臂渲染",
   "authors": ["AI"],
   "contact": {},
   "license": "GPL-3.0-only",
   "environment": "CLIENT",
   "entrypoints": {
     "client": [
+      "com.sreanimation.anim.Start",
       "com.sreanimation.client.SREAnimationClient"
     ]
   },
@@ -20,6 +21,7 @@
     "minecraft": "1.21.1",
     "fabricloader": ">=0.15.0",
     "fabric-api": "*",
+    "fabric-model-loading-api-v1": ">=2.0.0",
     "geckolib": ">=4.7.3",
     "starrailexpress": "*"
   }
