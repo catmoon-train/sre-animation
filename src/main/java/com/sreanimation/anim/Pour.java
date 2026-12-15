@@ -68,22 +68,30 @@ public final class Pour {
         if (p == null) {
             return original;
         }
-        if (p.getUseItemRemainingTicks() > 0) {
+        // 正在喝这只手里的这一杯 -> 液面阶段模型；否则（含饮用中另一只手拿着的酒）-> 满杯立体模型。
+        // 注意：不能用“返回值是否等于 original”来判断，getModel 注入可能已经把 original 换成阶段模型了。
+        int j = 0;
+        if (p.getUseItemRemainingTicks() > 0 && Motion.id(p.getUseItem()) == k) {
             boolean right = (p.getMainArm() == HumanoidArm.RIGHT) == (p.getUsedItemHand() == InteractionHand.MAIN_HAND);
             if ((view == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) == right) {
-                BakedModel stage = choose(original, s, p, true);
-                if (stage != original) {
-                    return stage;
-                }
+                j = phase(p);
             }
         }
-        // 没有在喝这一杯（含饮用中另一只手的酒）：第一人称手持直接显示满杯立体模型。
-        BakedModel full = baked(FULL[k]);
-        if (full != null) {
-            Motion.log("Hand full cup " + NAMES[k]);
-            return full;
+        ResourceLocation id;
+        if (j > 0) {
+            id = IDS[k * STEPS + j - 1];
+            if (j == 1 || j == 10 || j == 19) {
+                Motion.log("Hand liquid " + NAMES[k] + " " + j + "/19");
+            }
+        } else {
+            id = FULL[k];
         }
-        return original;
+        BakedModel selected = baked(id);
+        if (selected == null) {
+            Motion.log("Missing model " + id);
+            return original;
+        }
+        return selected;
     }
 
     public static BakedModel choose(BakedModel original, ItemStack s, LivingEntity p, boolean first) {
