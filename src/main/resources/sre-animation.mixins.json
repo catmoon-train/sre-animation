@@ -6,7 +6,8 @@
     "First",
     "Arms",
     "PourRenderer",
-    "ItemInHandRendererAccessor"
+    "ItemInHandRendererAccessor",
+    "PunchyCompatMixin"
   ],
   "injectors": {
     "defaultRequire": 1
