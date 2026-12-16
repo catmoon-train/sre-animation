@@ -2,6 +2,7 @@ package com.sreanimation.anim;
 
 import net.fabricmc.fabric.api.client.model.loading.v1.FabricBakedModelManager;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
@@ -12,17 +13,34 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public final class Pour {
 
     private static final String NAMESPACE = "sre_animation";
-    private static final String[] NAMES = {"champagne", "cosmopolitan", "martini", "mojito", "old_fashioned"};
+    /** 顺序必须与 motion.csv（每款 110 行）一致。 */
+    private static final String[] NAMES = {
+            "champagne", "cosmopolitan", "martini", "mojito", "old_fashioned",
+            "cotton_candy_shake", "galaxy_fizz", "honey_lemonade", "mint_ocean", "neon_splash",
+            "pride_punch", "sunset_prism", "the_amethyst", "velvet_ace",
+            "milk_glass", "choccy_milk_glass", "strawberry_milk_glass", "blended_berry_blast",
+            "cotton_swizzle", "no_berry_lemon_sour", "salted_seafruit", "sapphic_sunset",
+            "the_all_in", "the_chromatic", "mixed_mocktail", "tequila_shot", "whiskey_sour",
+            "water_glass", "moonshine", "beer_pint", "hot_chocolate"};
     private static final int STEPS = 19;
+    /** 基础五杯：wathe / starrailexpress / trainmurdermystery。 */
+    private static final int BASE_DRINKS = 5;
+    /** 槽位 5..13 来自 watheextended，14..30 来自 wathextras。 */
+    private static final int EXTENDED_END = 14;
+
     /** 19 个饮用阶段，索引 k * STEPS + (j - 1)。 */
     private static final ResourceLocation[] IDS = new ResourceLocation[NAMES.length * STEPS];
     /** 未饮用时的满杯立体模型，每个模型自带 GUI / 手持显示变换。 */
     private static final ResourceLocation[] FULL = new ResourceLocation[NAMES.length];
+    /** 对应扩展模组存在时才加载 / 使用该款的模型。 */
+    private static final boolean[] AVAILABLE = new boolean[NAMES.length];
 
     public static void install() {
         for (int i = 0; i < IDS.length; i++) {
@@ -32,13 +50,32 @@ public final class Pour {
         for (int i = 0; i < FULL.length; i++) {
             FULL[i] = ResourceLocation.fromNamespaceAndPath(NAMESPACE, "item/pour12/" + NAMES[i] + "/full");
         }
-        ResourceLocation[] all = new ResourceLocation[IDS.length + FULL.length];
-        System.arraycopy(IDS, 0, all, 0, IDS.length);
-        System.arraycopy(FULL, 0, all, IDS.length, FULL.length);
+
+        FabricLoader fabric = FabricLoader.getInstance();
+        boolean extended = fabric.isModLoaded("sre-watheextended") || fabric.isModLoaded("watheextended");
+        boolean extras = fabric.isModLoaded("sre-wathextras") || fabric.isModLoaded("wathextras");
+        for (int k = 0; k < NAMES.length; k++) {
+            AVAILABLE[k] = k < BASE_DRINKS || (k < EXTENDED_END ? extended : extras);
+        }
+
+        List<ResourceLocation> models = new ArrayList<>();
+        for (int k = 0; k < NAMES.length; k++) {
+            if (!AVAILABLE[k]) {
+                continue;
+            }
+            models.add(FULL[k]);
+            for (int j = 0; j < STEPS; j++) {
+                models.add(IDS[k * STEPS + j]);
+            }
+        }
+        ResourceLocation[] requested = models.toArray(new ResourceLocation[0]);
         ModelLoadingPlugin.register(context -> {
-            context.addModels(all.clone());
-            Motion.log("Requested " + all.length + " drink models");
+            context.addModels(requested.clone());
+            Motion.log("Requested " + requested.length + " drink models");
         });
+        Motion.log("Drink sets: base " + BASE_DRINKS
+                + (extended ? " + watheextended 9" : "")
+                + (extras ? " + wathextras 17" : ""));
     }
 
     public static int phase(LivingEntity p) {
@@ -61,7 +98,7 @@ public final class Pour {
             return original;
         }
         int k = Motion.id(s);
-        if (k < 0) {
+        if (k < 0 || !AVAILABLE[k]) {
             return original;
         }
         var p = Minecraft.getInstance().player;
@@ -100,7 +137,7 @@ public final class Pour {
             return original;
         }
         int k = Motion.id(s);
-        if (k < 0 || Motion.id(p.getUseItem()) != k) {
+        if (k < 0 || !AVAILABLE[k] || Motion.id(p.getUseItem()) != k) {
             return original;
         }
         if (!first && s != p.getUseItem()) {

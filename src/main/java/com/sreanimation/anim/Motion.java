@@ -17,10 +17,13 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Motion {
+    /** 31 款饮品 × 110 行（61 行饮用 + 49 行检视）动作数据。 */
+    private static final int SAMPLES = 3410;
+
     private static final float[][] KEYS = read();
 
     private static float[][] read() {
-        float[][] table = new float[550][9];
+        float[][] table = new float[SAMPLES][9];
         try (var in = Motion.class.getResourceAsStream("/sre_animation/motion.csv")) {
             if (in == null) {
                 return null;
@@ -48,16 +51,43 @@ public final class Motion {
     }
 
     public static void start() {
-        log(KEYS == null ? "ERROR: motion data missing" : "Client ready. Loaded 550 motion samples.");
+        log(KEYS == null ? "ERROR: motion data missing" : "Client ready. Loaded " + SAMPLES + " motion samples.");
     }
 
-    private static int parse(String path) {
-        return switch (path) {
-            case "champagne" -> 0;
-            case "cosmopolitan" -> 1;
-            case "martini" -> 2;
-            case "mojito" -> 3;
-            case "old_fashioned" -> 4;
+    /** 物品 id（命名空间:路径）到动作表槽位。 */
+    private static int parse(String id) {
+        return switch (id) {
+            case "wathe:champagne", "starrailexpress:champagne", "trainmurdermystery:champagne" -> 0;
+            case "wathe:cosmopolitan", "starrailexpress:cosmopolitan", "trainmurdermystery:cosmopolitan" -> 1;
+            case "wathe:martini", "starrailexpress:martini", "trainmurdermystery:martini" -> 2;
+            case "wathe:mojito", "starrailexpress:mojito", "trainmurdermystery:mojito" -> 3;
+            case "wathe:old_fashioned", "starrailexpress:old_fashioned", "trainmurdermystery:old_fashioned" -> 4;
+            case "watheextended:cotton_candy_shake" -> 5;
+            case "watheextended:galaxy_fizz" -> 6;
+            case "watheextended:honey_lemonade" -> 7;
+            case "watheextended:mint_ocean" -> 8;
+            case "watheextended:neon_splash" -> 9;
+            case "watheextended:pride_punch" -> 10;
+            case "watheextended:sunset_prism" -> 11;
+            case "watheextended:the_amethyst" -> 12;
+            case "watheextended:velvet_ace" -> 13;
+            case "wathextras:milk_glass" -> 14;
+            case "wathextras:choccy_milk_glass" -> 15;
+            case "wathextras:strawberry_milk_glass" -> 16;
+            case "wathextras:blended_berry_blast" -> 17;
+            case "wathextras:cotton_swizzle" -> 18;
+            case "wathextras:no_berry_lemon_sour" -> 19;
+            case "wathextras:salted_seafruit" -> 20;
+            case "wathextras:sapphic_sunset" -> 21;
+            case "wathextras:the_all_in" -> 22;
+            case "wathextras:the_chromatic" -> 23;
+            case "wathextras:mixed_mocktail" -> 24;
+            case "wathextras:tequila_shot" -> 25;
+            case "wathextras:whiskey_sour" -> 26;
+            case "wathextras:water_glass" -> 27;
+            case "wathextras:moonshine" -> 28;
+            case "wathextras:beer_pint" -> 29;
+            case "wathextras:hot_chocolate" -> 30;
             default -> -1;
         };
     }
@@ -65,15 +95,12 @@ public final class Motion {
     private static int lookup(Item item) {
         ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
         String actual = key == null ? "" : key.toString();
-        int k = -1;
-        if (actual.startsWith("wathe:") || actual.startsWith("starrailexpress:") || actual.startsWith("trainmurdermystery:")) {
-            k = parse(actual.substring(actual.indexOf(':') + 1));
-        }
+        int k = parse(actual);
         if (k < 0) {
-            String keyText = item.getDescriptionId();
-            if (keyText != null && (keyText.startsWith("item.wathe.") || keyText.startsWith("item.trainmurdermystery.")
-                    || keyText.startsWith("item.starrailexpress."))) {
-                k = parse(keyText.substring(keyText.lastIndexOf('.') + 1));
+            // 兜底：item.<命名空间>.<路径> -> <命名空间>:<路径>
+            String label = item.getDescriptionId();
+            if (label != null && label.startsWith("item.")) {
+                k = parse(label.substring(5).replace('.', ':'));
             }
         }
         if (k >= 0) {
