@@ -2,7 +2,6 @@ package com.sreanimation.anim;
 
 import net.fabricmc.fabric.api.client.model.loading.v1.FabricBakedModelManager;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
@@ -20,52 +19,33 @@ import java.util.Locale;
 public final class Pour {
 
     private static final String NAMESPACE = "sre_animation";
-    /** 顺序必须与 motion.csv（每款 110 行）一致。 */
-    private static final String[] NAMES = {
-            "champagne", "cosmopolitan", "martini", "mojito", "old_fashioned",
-            "cotton_candy_shake", "galaxy_fizz", "honey_lemonade", "mint_ocean", "neon_splash",
-            "pride_punch", "sunset_prism", "the_amethyst", "velvet_ace",
-            "milk_glass", "choccy_milk_glass", "strawberry_milk_glass", "blended_berry_blast",
-            "cotton_swizzle", "no_berry_lemon_sour", "salted_seafruit", "sapphic_sunset",
-            "the_all_in", "the_chromatic", "mixed_mocktail", "tequila_shot", "whiskey_sour",
-            "water_glass", "moonshine", "beer_pint", "hot_chocolate"};
     private static final int STEPS = 19;
-    /** 基础五杯：wathe / starrailexpress / trainmurdermystery。 */
-    private static final int BASE_DRINKS = 5;
-    /** 槽位 5..13 来自 watheextended，14..30 来自 wathextras。 */
-    private static final int EXTENDED_END = 14;
 
     /** 19 个饮用阶段，索引 k * STEPS + (j - 1)。 */
-    private static final ResourceLocation[] IDS = new ResourceLocation[NAMES.length * STEPS];
+    private static final ResourceLocation[] IDS = new ResourceLocation[Catalog.SLOTS * STEPS];
     /** 未饮用时的满杯立体模型，每个模型自带 GUI / 手持显示变换。 */
-    private static final ResourceLocation[] FULL = new ResourceLocation[NAMES.length];
-    /** 对应扩展模组存在时才加载 / 使用该款的模型。 */
-    private static final boolean[] AVAILABLE = new boolean[NAMES.length];
+    private static final ResourceLocation[] FULL = new ResourceLocation[Catalog.SLOTS];
 
     public static void install() {
-        for (int i = 0; i < IDS.length; i++) {
-            String path = String.format(Locale.ROOT, "item/pour12/%s/stage_%02d", NAMES[i / STEPS], 1 + i % STEPS);
-            IDS[i] = ResourceLocation.fromNamespaceAndPath(NAMESPACE, path);
-        }
-        for (int i = 0; i < FULL.length; i++) {
-            FULL[i] = ResourceLocation.fromNamespaceAndPath(NAMESPACE, "item/pour12/" + NAMES[i] + "/full");
-        }
-
-        FabricLoader fabric = FabricLoader.getInstance();
-        boolean extended = fabric.isModLoaded("sre-watheextended") || fabric.isModLoaded("watheextended");
-        boolean extras = fabric.isModLoaded("sre-wathextras") || fabric.isModLoaded("wathextras");
-        for (int k = 0; k < NAMES.length; k++) {
-            AVAILABLE[k] = k < BASE_DRINKS || (k < EXTENDED_END ? extended : extras);
+        for (int k = 0; k < Catalog.SLOTS; k++) {
+            FULL[k] = model(k, "full");
+            for (int j = 0; j < STEPS; j++) {
+                IDS[k * STEPS + j] = model(k, String.format(Locale.ROOT, "stage_%02d", 1 + j));
+            }
         }
 
         List<ResourceLocation> models = new ArrayList<>();
-        for (int k = 0; k < NAMES.length; k++) {
-            if (!AVAILABLE[k]) {
+        Catalog.Group[] groups = Catalog.groups();
+        for (int gi = 0; gi < groups.length; gi++) {
+            if (!Catalog.GROUP_ENABLED[gi]) {
                 continue;
             }
-            models.add(FULL[k]);
-            for (int j = 0; j < STEPS; j++) {
-                models.add(IDS[k * STEPS + j]);
+            int start = Catalog.GROUP_START[gi];
+            for (int k = start; k < start + groups[gi].drinks().length; k++) {
+                models.add(FULL[k]);
+                for (int j = 0; j < STEPS; j++) {
+                    models.add(IDS[k * STEPS + j]);
+                }
             }
         }
         ResourceLocation[] requested = models.toArray(new ResourceLocation[0]);
@@ -73,9 +53,13 @@ public final class Pour {
             context.addModels(requested.clone());
             Motion.log("Requested " + requested.length + " drink models");
         });
-        Motion.log("Drink sets: base " + BASE_DRINKS
-                + (extended ? " + watheextended 9" : "")
-                + (extras ? " + wathextras 17" : ""));
+        Motion.log("Drink groups: " + Catalog.enabledSummary());
+    }
+
+    /** {@code sre_animation:item/pour12/<组>/<饮品>/<文件>}，与按来源模组分类的资源目录一致。 */
+    private static ResourceLocation model(int slot, String file) {
+        return ResourceLocation.fromNamespaceAndPath(NAMESPACE,
+                "item/pour12/" + Catalog.SLOT_GROUP[slot] + "/" + Catalog.NAMES[slot] + "/" + file);
     }
 
     public static int phase(LivingEntity p) {
@@ -98,7 +82,7 @@ public final class Pour {
             return original;
         }
         int k = Motion.id(s);
-        if (k < 0 || !AVAILABLE[k]) {
+        if (k < 0 || !Catalog.available(k)) {
             return original;
         }
         var p = Minecraft.getInstance().player;
@@ -118,7 +102,7 @@ public final class Pour {
         if (j > 0) {
             id = IDS[k * STEPS + j - 1];
             if (j == 1 || j == 10 || j == 19) {
-                Motion.log("Hand liquid " + NAMES[k] + " " + j + "/19");
+                Motion.log("Hand liquid " + Catalog.NAMES[k] + " " + j + "/19");
             }
         } else {
             id = FULL[k];
@@ -137,7 +121,7 @@ public final class Pour {
             return original;
         }
         int k = Motion.id(s);
-        if (k < 0 || !AVAILABLE[k] || Motion.id(p.getUseItem()) != k) {
+        if (k < 0 || !Catalog.available(k) || Motion.id(p.getUseItem()) != k) {
             return original;
         }
         if (!first && s != p.getUseItem()) {
@@ -152,7 +136,7 @@ public final class Pour {
             return original;
         }
         if (j == 1 || j == 10 || j == 19) {
-            Motion.log((first ? "Hand" : "Entity") + " liquid " + NAMES[k] + " " + j + "/19");
+            Motion.log((first ? "Hand" : "Entity") + " liquid " + Catalog.NAMES[k] + " " + j + "/19");
         }
         return selected;
     }

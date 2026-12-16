@@ -17,32 +17,46 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Motion {
-    /** 31 款饮品 × 110 行（61 行饮用 + 49 行检视）动作数据。 */
-    private static final int SAMPLES = 3410;
-
-    private static final float[][] KEYS = read();
-
-    private static float[][] read() {
-        float[][] table = new float[SAMPLES][9];
-        try (var in = Motion.class.getResourceAsStream("/sre_animation/motion.csv")) {
-            if (in == null) {
-                return null;
-            }
-            var r = new BufferedReader(new InputStreamReader(in, StandardCharsets.US_ASCII));
-            for (float[] row : table) {
-                String[] line = r.readLine().split(",");
-                for (int j = 0; j < row.length; j++) {
-                    row[j] = Float.parseFloat(line[j]);
-                }
-            }
-        } catch (IOException | RuntimeException ex) {
-            return null;
-        }
-        return table;
-    }
 
     private static final Set<String> NOTICES = ConcurrentHashMap.newKeySet();
     private static final Map<Item, Integer> KNOWN = new ConcurrentHashMap<>();
+    private static int loadedSamples;
+    private static int loadedGroups;
+
+    /** 动作表按槽位排布：组内顺序与 {@link Catalog#NAMES} 一致，缺失的组整块保持 0。 */
+    private static final float[][] KEYS = read();
+
+    private static float[][] read() {
+        float[][] table = new float[Catalog.SLOTS * Catalog.ROWS_PER_DRINK][9];
+        boolean any = false;
+        Catalog.Group[] groups = Catalog.groups();
+        for (int gi = 0; gi < groups.length; gi++) {
+            if (!Catalog.GROUP_ENABLED[gi]) {
+                continue;
+            }
+            Catalog.Group group = groups[gi];
+            int base = Catalog.GROUP_START[gi] * Catalog.ROWS_PER_DRINK;
+            int rows = group.drinks().length * Catalog.ROWS_PER_DRINK;
+            try (var in = Motion.class.getResourceAsStream("/sre_animation/motion/" + group.id() + ".csv")) {
+                if (in == null) {
+                    continue;
+                }
+                var r = new BufferedReader(new InputStreamReader(in, StandardCharsets.US_ASCII));
+                for (int i = 0; i < rows; i++) {
+                    String[] line = r.readLine().split(",");
+                    for (int j = 0; j < 9; j++) {
+                        table[base + i][j] = Float.parseFloat(line[j]);
+                    }
+                }
+                loadedSamples += rows;
+                loadedGroups++;
+                any = true;
+            } catch (IOException | RuntimeException ex) {
+                // 该组动作表缺失或损坏：整组保持静默不可用，不影响其他组
+            }
+        }
+        return any ? table : null;
+    }
 
     public static void log(String msg) {
         if (NOTICES.add(msg)) {
@@ -51,7 +65,10 @@ public final class Motion {
     }
 
     public static void start() {
-        log(KEYS == null ? "ERROR: motion data missing" : "Client ready. Loaded " + SAMPLES + " motion samples.");
+        log(KEYS == null
+                ? "ERROR: motion data missing"
+                : "Client ready. Loaded " + loadedSamples + " motion samples from " + loadedGroups
+                        + " group(s): " + Catalog.enabledSummary());
     }
 
     /** 物品 id（命名空间:路径）到动作表槽位。 */
@@ -88,6 +105,7 @@ public final class Motion {
             case "wathextras:moonshine" -> 28;
             case "wathextras:beer_pint" -> 29;
             case "wathextras:hot_chocolate" -> 30;
+            case "watheextraitems:highball" -> 31;
             default -> -1;
         };
     }
@@ -104,7 +122,7 @@ public final class Motion {
             }
         }
         if (k >= 0) {
-            log("Recognized " + actual + " (slot " + k + ")");
+            log("Recognized " + actual + " (slot " + k + ", " + Catalog.groupOf(k) + ")");
         }
         return k;
     }
@@ -128,7 +146,7 @@ public final class Motion {
         int end = inspect ? 48 : 60;
         float x = Math.clamp(time * 30f, 0f, (float) end);
         int a = Math.min((int) x, end - 1);
-        int off = k * 110 + (inspect ? 61 : 0) + a;
+        int off = k * Catalog.ROWS_PER_DRINK + (inspect ? 61 : 0) + a;
         float l = KEYS[off][c];
         return l + (x - a) * (KEYS[off + 1][c] - l);
     }
