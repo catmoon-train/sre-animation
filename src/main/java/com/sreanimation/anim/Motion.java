@@ -2,10 +2,12 @@ package com.sreanimation.anim;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomModelData;
 import org.joml.Quaternionf;
 
 import java.io.BufferedReader;
@@ -106,6 +108,14 @@ public final class Motion {
             case "wathextras:beer_pint" -> 29;
             case "wathextras:hot_chocolate" -> 30;
             case "watheextraitems:highball" -> 31;
+            case "noellesroles:chino_coffee" -> 32;
+            case "noellesroles:shisiye" -> 36;
+            case "noellesroles:ice_red_tea" -> 37;
+            case "noellesroles:suika_gourd" -> 38;
+            case "noellesroles:a_bottle_of_water" -> 39;
+            case "noellesroles:calming_tea" -> 40;
+            case "noellesroles:energizing_coffee" -> 41;
+            case "noellesroles:dream_wine" -> 42;
             default -> -1;
         };
     }
@@ -127,11 +137,41 @@ public final class Motion {
         return k;
     }
 
+    /** {@code chino_coffee} 一个物品四种外观：CustomModelData 1/2/3 分别是蓝山 / 热可可 / 卡布奇诺。 */
+    private static final int CHINO_COFFEE_SLOT = slotOf("chino_coffee");
+    private static final CustomModelData CMD_BLUE_MOUNTAIN = new CustomModelData(1);
+    private static final CustomModelData CMD_HOT_KOKO = new CustomModelData(2);
+    private static final CustomModelData CMD_KAFUCHINO = new CustomModelData(3);
+
+    private static int slotOf(String name) {
+        for (int i = 0; i < Catalog.SLOTS; i++) {
+            if (name.equals(Catalog.NAMES[i])) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     public static int id(ItemStack s) {
         if (KEYS == null || s == null) {
             return -1;
         }
-        return KNOWN.computeIfAbsent(s.getItem(), Motion::lookup);
+        int k = KNOWN.computeIfAbsent(s.getItem(), Motion::lookup);
+        if (k < 0 || k != CHINO_COFFEE_SLOT) {
+            return k;
+        }
+        // 同一物品的多个外观按栈上的 CustomModelData 区分，不能按 Item 缓存
+        CustomModelData data = s.get(DataComponents.CUSTOM_MODEL_DATA);
+        if (CMD_BLUE_MOUNTAIN.equals(data)) {
+            return k + 1;
+        }
+        if (CMD_HOT_KOKO.equals(data)) {
+            return k + 2;
+        }
+        if (CMD_KAFUCHINO.equals(data)) {
+            return k + 3;
+        }
+        return k;
     }
 
     public static float time(LivingEntity p, float delta) {

@@ -12,6 +12,7 @@ import net.fabricmc.loader.api.FabricLoader;
  *   <li>{@code watheextended} —— Wathe Extended 9 款</li>
  *   <li>{@code wathextras} —— WathExtras 17 款</li>
  *   <li>{@code watheextraitems} —— Wathe Extra Items 1 款</li>
+ *   <li>{@code noellesroles} —— NoellesRoles 8 个物品 11 款外观（{@code chino_coffee} 由 CustomModelData 切换外观）</li>
  * </ul>
  *
  * <p>每组在自己的目录下存放该组的全部资源：
@@ -46,7 +47,17 @@ public final class Catalog {
     private static final Group WATHE_EXTRA_ITEMS = new Group("watheextraitems",
             new String[]{"watheextraitems"}, new String[]{"highball"});
 
-    private static final Group[] GROUPS = {BASE, WATHE_EXTENDED, WATHE_EXTRAS, WATHE_EXTRA_ITEMS};
+    /**
+     * NoellesRoles 8 个物品 / 11 款外观：{@code chino_coffee} 一个物品靠 CustomModelData 1/2/3
+     * 分别对应 blue_mountain / hot_koko / kafuchino，其余 7 个物品各一款。
+     */
+    private static final Group NOELLES_ROLES = new Group("noellesroles",
+            new String[]{"noellesroles", "starrailexpress"}, new String[]{
+            "chino_coffee", "blue_mountain", "hot_koko", "kafuchino", "shisiye",
+            "ice_red_tea", "suika_gourd", "a_bottle_of_water", "calming_tea",
+            "energizing_coffee", "dream_wine"});
+
+    private static final Group[] GROUPS = {BASE, WATHE_EXTENDED, WATHE_EXTRAS, WATHE_EXTRA_ITEMS, NOELLES_ROLES};
 
     /** 每款饮品的动作行数（61 行饮用 + 49 行检视）。 */
     public static final int ROWS_PER_DRINK = 110;
